@@ -162,48 +162,74 @@ struct SyntaxHighlightedTextView: NSViewRepresentable {
 }
 
 class MarkdownSyntaxHighlighter {
-    private let headingAttributes: [NSAttributedString.Key: Any] = [
-        .font: NSFont.boldSystemFont(ofSize: 18),
-        .foregroundColor: NSColor.systemBlue
-    ]
+    private var headingAttributes: [NSAttributedString.Key: Any] = [:]
+    private var heading2Attributes: [NSAttributedString.Key: Any] = [:]
+    private var heading3Attributes: [NSAttributedString.Key: Any] = [:]
+    private var boldAttributes: [NSAttributedString.Key: Any] = [:]
+    private var italicAttributes: [NSAttributedString.Key: Any] = [:]
+    private var codeAttributes: [NSAttributedString.Key: Any] = [:]
+    private var linkAttributes: [NSAttributedString.Key: Any] = [:]
+    private var listAttributes: [NSAttributedString.Key: Any] = [:]
+    private var quoteAttributes: [NSAttributedString.Key: Any] = [:]
     
-    private let heading2Attributes: [NSAttributedString.Key: Any] = [
-        .font: NSFont.boldSystemFont(ofSize: 16),
-        .foregroundColor: NSColor.systemBlue
-    ]
+    init() {
+        // Create italic font using NSFontManager
+        let systemFont = NSFont.systemFont(ofSize: 14)
+        let italicFont = makeItalicFont(from: systemFont) ?? systemFont
+        
+        let boldSystemFont18 = NSFont.boldSystemFont(ofSize: 18)
+        let boldSystemFont16 = NSFont.boldSystemFont(ofSize: 16)
+        let boldSystemFont14 = NSFont.boldSystemFont(ofSize: 14)
+        let monoFont = NSFont.monospacedSystemFont(ofSize: 14, weight: .regular)
+        
+        headingAttributes = [
+            .font: boldSystemFont18,
+            .foregroundColor: NSColor.systemBlue
+        ]
+        
+        heading2Attributes = [
+            .font: boldSystemFont16,
+            .foregroundColor: NSColor.systemBlue
+        ]
+        
+        heading3Attributes = [
+            .font: boldSystemFont14,
+            .foregroundColor: NSColor.systemBlue
+        ]
+        
+        boldAttributes = [
+            .font: boldSystemFont14
+        ]
+        
+        italicAttributes = [
+            .font: italicFont
+        ]
+        
+        codeAttributes = [
+            .font: monoFont,
+            .foregroundColor: NSColor.systemRed,
+            .backgroundColor: NSColor.controlBackgroundColor
+        ]
+        
+        linkAttributes = [
+            .foregroundColor: NSColor.systemBlue,
+            .underlineStyle: NSUnderlineStyle.single.rawValue
+        ]
+        
+        listAttributes = [
+            .foregroundColor: NSColor.systemOrange
+        ]
+        
+        quoteAttributes = [
+            .foregroundColor: NSColor.gray,
+            .font: italicFont
+        ]
+    }
     
-    private let heading3Attributes: [NSAttributedString.Key: Any] = [
-        .font: NSFont.boldSystemFont(ofSize: 14),
-        .foregroundColor: NSColor.systemBlue
-    ]
-    
-    private let boldAttributes: [NSAttributedString.Key: Any] = [
-        .font: NSFont.boldSystemFont(ofSize: 14)
-    ]
-    
-    private let italicAttributes: [NSAttributedString.Key: Any] = [
-        .font: NSFont.italicSystemFont(ofSize: 14)
-    ]
-    
-    private let codeAttributes: [NSAttributedString.Key: Any] = [
-        .font: NSFont.monospacedSystemFont(ofSize: 14, weight: .regular),
-        .foregroundColor: NSColor.systemRed,
-        .backgroundColor: NSColor.controlBackgroundColor
-    ]
-    
-    private let linkAttributes: [NSAttributedString.Key: Any] = [
-        .foregroundColor: NSColor.systemBlue,
-        .underlineStyle: NSUnderlineStyle.single.rawValue
-    ]
-    
-    private let listAttributes: [NSAttributedString.Key: Any] = [
-        .foregroundColor: NSColor.systemOrange
-    ]
-    
-    private let quoteAttributes: [NSAttributedString.Key: Any] = [
-        .foregroundColor: NSColor.gray,
-        .font: NSFont.italicSystemFont(ofSize: 14)
-    ]
+    private func makeItalicFont(from font: NSFont) -> NSFont? {
+        let fontManager = NSFontManager.shared
+        return fontManager.convert(font, toHaveTrait: .italicFontMask)
+    }
     
     func applyHighlighting(to attributedString: NSMutableAttributedString, text: String) {
         // Headings

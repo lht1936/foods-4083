@@ -1,8 +1,14 @@
 import Foundation
 import SwiftUI
 import PDFKit
-import UniformTypeIdentifiers
 import WebKit
+
+struct SearchResult: Identifiable {
+    let id = UUID()
+    let lineNumber: Int
+    let lineText: String
+    let range: NSRange
+}
 
 class DocumentManager: ObservableObject {
     @Published var documents: [Document] = []
@@ -48,7 +54,7 @@ class DocumentManager: ObservableObject {
     
     func openDocument() {
         let openPanel = NSOpenPanel()
-        openPanel.allowedContentTypes = [.markdown, .plainText]
+        openPanel.allowedFileTypes = ["md", "markdown", "txt"]
         openPanel.allowsMultipleSelection = false
         openPanel.canChooseDirectories = false
         openPanel.canChooseFiles = true
@@ -98,7 +104,7 @@ class DocumentManager: ObservableObject {
         guard let document = currentDocument else { return }
         
         let savePanel = NSSavePanel()
-        savePanel.allowedContentTypes = [.markdown]
+        savePanel.allowedFileTypes = ["md"]
         savePanel.nameFieldStringValue = document.title
         savePanel.canCreateDirectories = true
         
@@ -133,7 +139,7 @@ class DocumentManager: ObservableObject {
         guard let document = currentDocument else { return }
         
         let savePanel = NSSavePanel()
-        savePanel.allowedContentTypes = [.pdf]
+        savePanel.allowedFileTypes = ["pdf"]
         savePanel.nameFieldStringValue = (document.title as NSString).deletingPathExtension + ".pdf"
         savePanel.canCreateDirectories = true
         
@@ -148,79 +154,73 @@ class DocumentManager: ObservableObject {
         let printInfo = NSPrintInfo()
         printInfo.paperSize = NSSize(width: 595.28, height: 841.89) // A4
         printInfo.horizontalPagination = .fit
-        printInfo.verticalPagination = .auto
+        printInfo.verticalPagination = .automatic
         printInfo.topMargin = 40
         printInfo.bottomMargin = 40
         printInfo.leftMargin = 40
         printInfo.rightMargin = 40
         
-        // Create a web view to render the HTML
-        let webView = WKWebView(frame: NSRect(x: 0, y: 0, width: 595, height: 842))
-        webView.loadHTMLString(html, baseURL: nil)
-        
-        // Wait for web view to load and then generate PDF
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-            // Alternative approach: Use NSAttributedString for simpler PDF generation
-            self.generatePDFUsingAttributedString(from: html, to: url, printInfo: printInfo)
-        }
+        // Create a simple PDF using text drawing
+        generateSimplePDF(from: html, to: url, printInfo: printInfo)
     }
     
-    private func generatePDFUsingAttributedString(from html: String, to url: URL, printInfo: NSPrintInfo) {
-        // Create a simple PDF using text and basic formatting
-        // This is a fallback method that doesn't require WebView
+    private func generateSimplePDF(from html: String, to url: URL, printInfo: NSPrintInfo) {
+        // Extract text from HTML (simplified)
+        let text = html.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
         
-        let pdfMetaData = [
-            kCGPDFContextCreator: "Markdown Editor",
-            kCGPDFContextTitle: "Document"
-        ] as CFDictionary
+        // Create PDF context
+        let pageRect = CGRect(x: 0, y: 0, width: printInfo.paperSize.width, height: printInfo.paperSize.height)
         
-        let format = UIGraphicsPDFRendererFormat()
-        format.documentInfo = pdfMetaData as [String: Any]
+        guard let consumer = CGDataConsumer(url: url as CFURL) else {
+            print("Failed to create PDF consumer")
+            return
+        }
         
-        let pageRect = CGRect(x: 0, y: 0, width: 595.28, height: 841.89)
-        let renderer = UIGraphicsPDFRenderer(bounds: pageRect, format: format)
+        guard let context = CGContext(consumer: consumer, mediaBox: &pageRect, nil) else {
+            print("Failed to create PDF context")
+            return
+        }
         
-        do {
-            try renderer.writePDF(to: url) { context in
-                context.beginPage()
-                
-                // Draw a simple title
-                let titleAttributes: [NSAttributedString.Key: Any] = [
-                    .font: NSFont.boldSystemFont(ofSize: 24),
-                    .foregroundColor: NSColor.black
-                ]
-                
-                let title = "Markdown Document"
-                title.draw(at: NSPoint(x: 40, y: 800), withAttributes: titleAttributes)
-                
-                // Draw the content as plain text with basic formatting
-                let textAttributes: [NSAttributedString.Key: Any] = [
-                    .font: NSFont.systemFont(ofSize: 14),
-                    .foregroundColor: NSColor.black
-                ]
-                
-                // Extract text from HTML (simplified)
-                let text = html.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
-                let lines = text.components(separatedBy: "\n")
-                
-                var yPosition: CGFloat = 750
-                let lineHeight: CGFloat = 20
-                
-                for line in lines {
-                    if yPosition < 50 {
-                        context.beginPage()
-                        yPosition = 800
-                    }
-                    
-                    line.draw(at: NSPoint(x: 40, y: yPosition), withAttributes: textAttributes)
-                    yPosition -= lineHeight
-                }
+        // Begin PDF document
+        context.beginPDFPage(nil)
+        
+        // Set up text attributes
+        let textAttributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 14),
+            .foregroundColor: NSColor.black
+        ]
+        
+        let titleAttributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.boldSystemFont(ofSize: 24),
+            .foregroundColor: NSColor.black
+        ]
+        
+        // Draw title
+        let title = "Markdown Document"
+        title.draw(at: NSPoint(x: 40, y: pageRect.height - 60), withAttributes: titleAttributes)
+        
+        // Draw content
+        let lines = text.components(separatedBy: .newlines)
+        var yPosition: CGFloat = pageRect.height - 100
+        let lineHeight: CGFloat = 20
+        
+        for line in lines {
+            if yPosition < 50 {
+                // Start new page
+                context.endPDFPage()
+                context.beginPDFPage(nil)
+                yPosition = pageRect.height - 50
             }
             
-            print("PDF saved successfully to: \(url.path)")
-        } catch {
-            print("Failed to generate PDF: \(error)")
+            line.draw(at: NSPoint(x: 40, y: yPosition), withAttributes: textAttributes)
+            yPosition -= lineHeight
         }
+        
+        // End PDF document
+        context.endPDFPage()
+        context.closePDF()
+        
+        print("PDF saved successfully to: \(url.path)")
     }
     
     // MARK: - Search
