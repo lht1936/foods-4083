@@ -169,20 +169,21 @@ class DocumentManager: ObservableObject {
         let text = html.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
         
         // Create PDF context
-        let pageRect = CGRect(x: 0, y: 0, width: printInfo.paperSize.width, height: printInfo.paperSize.height)
+        var pageRect = CGRect(x: 0, y: 0, width: printInfo.paperSize.width, height: printInfo.paperSize.height)
         
         guard let consumer = CGDataConsumer(url: url as CFURL) else {
             print("Failed to create PDF consumer")
             return
         }
         
-        guard let context = CGContext(consumer: consumer, mediaBox: &pageRect, nil) else {
+        // Create PDF context with explicit parameter labels
+        guard let context = CGContext(consumer: consumer, mediaBox: &pageRect, auxiliaryInfo: nil) else {
             print("Failed to create PDF context")
             return
         }
         
         // Begin PDF document
-        context.beginPDFPage(nil)
+        context.beginPDFPage(nil as CFDictionary?)
         
         // Set up text attributes
         let textAttributes: [NSAttributedString.Key: Any] = [
@@ -208,7 +209,7 @@ class DocumentManager: ObservableObject {
             if yPosition < 50 {
                 // Start new page
                 context.endPDFPage()
-                context.beginPDFPage(nil)
+                context.beginPDFPage(nil as CFDictionary?)
                 yPosition = pageRect.height - 50
             }
             
