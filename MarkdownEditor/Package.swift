@@ -15,7 +15,13 @@ let package = Package(
             name: "MarkdownEditor",
             dependencies: [],
             path: "Sources/MarkdownEditor",
-            resources: [.copy("Resources")]
+            resources: [.copy("Resources")],
+            linkerSettings: [
+                .linkedFramework("SwiftUI"),
+                .linkedFramework("AppKit"),
+                .linkedFramework("WebKit"),
+                .linkedFramework("PDFKit")
+            ]
         )
     ]
 )
