@@ -176,8 +176,8 @@ class DocumentManager: ObservableObject {
             return
         }
         
-        // Create PDF context with explicit parameter labels
-        guard let context = CGContext(consumer: consumer, mediaBox: &pageRect, auxiliaryInfo: nil) else {
+        // Create PDF context
+        guard let context = CGContext(consumer: consumer, mediaBox: &pageRect, nil as CFDictionary?) else {
             print("Failed to create PDF context")
             return
         }
